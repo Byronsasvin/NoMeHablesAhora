@@ -8,6 +8,8 @@ import re
 import threading
 from pathlib import Path
 
+from . import secrets_store
+
 CONFIG_PATH = Path(os.environ.get("NOMEHABLESAHORA_CONFIG", Path.home() / ".nomehablesahora" / "config.json"))
 
 MAX_DEVICES = 30
@@ -55,10 +57,13 @@ def _clean_device(raw, index: int) -> dict | None:
     kind = raw.get("type")
     if kind == "lan":
         try:
-            ip = str(ipaddress.ip_address(str(raw.get("ip", "")).strip()))
+            ip = ipaddress.ip_address(str(raw.get("ip", "")).strip())
         except ValueError:
             return None
-        return {"name": name, "type": "lan", "ip": ip}
+        # Control LAN es sólo para la red local: se rechazan IPs públicas, multicast, reservadas (incl. 255.255.255.255) y 0.0.0.0
+        if ip.is_unspecified or ip.is_multicast or ip.is_reserved or not (ip.is_private or ip.is_link_local):
+            return None
+        return {"name": name, "type": "lan", "ip": str(ip)}
     if kind == "cloud":
         sku, dev = str(raw.get("sku", "")).strip(), str(raw.get("device", "")).strip()
         if _SKU.match(sku) and _DEVICE_ID.match(dev):
@@ -116,16 +121,38 @@ def sanitize(raw: dict) -> dict:
 
 
 class ConfigStore:
-    def __init__(self, path: Path = CONFIG_PATH):
+    def __init__(self, path: Path = CONFIG_PATH, secrets=secrets_store):
         self.path = path
+        self._secrets = secrets
         self._lock = threading.Lock()
         self._cfg = self._load()
 
     def _load(self) -> dict:
         try:
-            return sanitize(json.loads(self.path.read_text(encoding="utf-8")))
+            cfg = sanitize(json.loads(self.path.read_text(encoding="utf-8")))
         except (OSError, ValueError):
-            return sanitize({})
+            cfg = sanitize({})
+        if cfg["govee_api_key"]:
+            # Config antigua con la clave en el archivo: pasarla al llavero si se puede
+            if self._secrets.set(cfg["govee_api_key"]):
+                self._write(cfg)
+        else:
+            key = self._secrets.get()
+            if _KEY.match(key or ""):
+                cfg["govee_api_key"] = key
+        return cfg
+
+    def _write(self, cfg: dict) -> None:
+        """Escritura atómica y privada. La clave va al llavero si está disponible."""
+        data = copy.deepcopy(cfg)
+        if data["govee_api_key"] and self._secrets.set(data["govee_api_key"]):
+            data["govee_api_key"] = ""
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(json.dumps(data, indent=2))
+        os.replace(tmp, self.path)
 
     def get(self) -> dict:
         """Config completa (incluye la API key). Sólo para uso interno."""
@@ -153,13 +180,9 @@ class ConfigStore:
                 merged["devices"] = raw["devices"]
             if raw.get("clear_api_key") is True:
                 merged["govee_api_key"] = ""
+                self._secrets.delete()
             elif isinstance(raw.get("govee_api_key"), str) and raw["govee_api_key"].strip():
                 merged["govee_api_key"] = raw["govee_api_key"].strip()
             self._cfg = sanitize(merged)
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            self.path.write_text(json.dumps(self._cfg, indent=2), encoding="utf-8")
-            try:
-                self.path.chmod(0o600)  # la API key es un secreto
-            except OSError:
-                pass
+            self._write(self._cfg)
         return self.public()

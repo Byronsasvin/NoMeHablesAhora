@@ -1,6 +1,8 @@
+import http.client
 import http.server
 import json
 import os
+import sys
 import socket
 import tempfile
 import threading
@@ -10,10 +12,12 @@ import urllib.request
 from pathlib import Path
 from unittest import mock
 
-from nomehablesahora import detector, govee
+from nomehablesahora import detector, govee, secrets_store
 from nomehablesahora.config import ConfigStore, sanitize
 from nomehablesahora.controller import SIGNAL_TTL, Controller
-from nomehablesahora.web import make_server
+from nomehablesahora.web import make_server, page_csp
+
+os.environ["NOMEHABLESAHORA_NO_KEYRING"] = "1"
 
 ALL_APPS = {"teams": True, "zoom": True, "webex": True, "meet": True}
 ALL_METHODS = {"mic": True, "camera": True, "extension": True, "tabs": False}
@@ -225,6 +229,72 @@ class MultiStripControllerTests(unittest.TestCase):
         self.assertEqual(sorted(sent), ["lan", "nube"])
 
 
+class FakeSecrets:
+    """Llavero simulado."""
+
+    def __init__(self, available=True):
+        self.available, self.value = available, ""
+
+    def get(self):
+        return self.value if self.available else ""
+
+    def set(self, value):
+        if not self.available:
+            return False
+        self.value = value
+        return True
+
+    def delete(self):
+        self.value = ""
+
+
+class ConfigSecurityTests(unittest.TestCase):
+    def test_only_local_network_ips_are_accepted_for_lan(self):
+        good = ["192.168.1.5", "10.0.0.1", "172.16.0.2", "169.254.1.1", "127.0.0.1"]
+        bad = ["8.8.8.8", "1.1.1.1", "0.0.0.0", "224.0.0.1", "255.255.255.255"]
+        cfg = sanitize({"devices": [{"type": "lan", "ip": ip} for ip in good + bad]})
+        self.assertEqual([d["ip"] for d in cfg["devices"]], good)
+
+    def test_atomic_write_leaves_no_temp_file_and_valid_json(self):
+        path = Path(tempfile.mkdtemp()) / "c.json"
+        ConfigStore(path).update({"busy_color": "#123456"})
+        self.assertEqual(json.loads(path.read_text())["busy_color"], "#123456")
+        self.assertEqual([p.name for p in path.parent.iterdir()], ["c.json"])
+
+    def test_api_key_goes_to_keychain_not_to_file(self):
+        path, fake = Path(tempfile.mkdtemp()) / "c.json", FakeSecrets()
+        ConfigStore(path, secrets=fake).update({"govee_api_key": "abcd1234-efgh-5678"})
+        self.assertEqual(fake.value, "abcd1234-efgh-5678")
+        self.assertNotIn("abcd1234", path.read_text())
+        self.assertEqual(ConfigStore(path, secrets=fake).api_key(), "abcd1234-efgh-5678")
+
+    def test_falls_back_to_file_when_keychain_unavailable(self):
+        path, fake = Path(tempfile.mkdtemp()) / "c.json", FakeSecrets(available=False)
+        ConfigStore(path, secrets=fake).update({"govee_api_key": "abcd1234-efgh-5678"})
+        self.assertIn("abcd1234-efgh-5678", path.read_text())
+        self.assertEqual(ConfigStore(path, secrets=fake).api_key(), "abcd1234-efgh-5678")
+
+    def test_old_plaintext_key_is_migrated_to_keychain(self):
+        path, fake = Path(tempfile.mkdtemp()) / "c.json", FakeSecrets()
+        path.write_text(json.dumps({"govee_api_key": "abcd1234-efgh-5678"}))
+        store = ConfigStore(path, secrets=fake)
+        self.assertEqual(store.api_key(), "abcd1234-efgh-5678")
+        self.assertEqual(fake.value, "abcd1234-efgh-5678")
+        self.assertNotIn("abcd1234", path.read_text())
+
+    def test_clearing_key_removes_it_from_keychain(self):
+        path, fake = Path(tempfile.mkdtemp()) / "c.json", FakeSecrets()
+        store = ConfigStore(path, secrets=fake)
+        store.update({"govee_api_key": "abcd1234-efgh-5678"})
+        store.update({"clear_api_key": True})
+        self.assertEqual((fake.value, store.api_key()), ("", ""))
+        self.assertEqual(ConfigStore(path, secrets=fake).api_key(), "")
+
+    def test_keychain_disabled_by_environment(self):
+        self.assertEqual(secrets_store.get(), "")
+        self.assertFalse(secrets_store.set("abcd1234-efgh-5678"))
+
+
 class ControllerTests(unittest.TestCase):
     def setUp(self):
         self.strip = FakeStrip()
@@ -389,6 +459,7 @@ class MacDetectorTests(unittest.TestCase):
     def test_browser_alone_never_counts_as_meet_on_mac(self):
         self.assertEqual(self.run_mac(mic=True, procs=["google chrome"]), (False, ""))
 
+    @unittest.skipIf(sys.platform == "darwin", "en un Mac real estas llamadas sí existen")
     def test_native_calls_fail_safe_off_mac(self):
         # En Linux/Windows los frameworks de Apple no existen: debe devolver False sin lanzar error
         self.assertFalse(detector._mac_mic_running())
@@ -397,6 +468,102 @@ class MacDetectorTests(unittest.TestCase):
     def test_meet_url_regex(self):
         self.assertTrue(detector.MEET_URL.search('{"https://meet.google.com/abc-defg-hij?authuser=0"}'))
         self.assertFalse(detector.MEET_URL.search("https://meet.google.com/landing"))
+
+
+class WebSecurityTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.store = ConfigStore(Path(tempfile.mkdtemp()) / "c.json")
+        cls.ctrl = Controller(cls.store, detect=lambda a, m, s: (False, ""))
+        cls.srv = make_server(cls.store, cls.ctrl, 0)
+        cls.port = cls.srv.server_address[1]
+        threading.Thread(target=cls.srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.srv.shutdown()
+        cls.srv.server_close()
+
+    def call(self, method, path, host=None, origin=None, body=None):
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=5)
+        headers = {"Host": host or f"127.0.0.1:{self.port}"}
+        if origin:
+            headers["Origin"] = origin
+        if body is not None:
+            headers["Content-Type"] = "application/json"
+        conn.request(method, path, json.dumps(body) if body is not None else None, headers)
+        response = conn.getresponse()
+        data = response.read()
+        result = (response.status, data, dict(response.getheaders()))
+        conn.close()
+        return result
+
+    # --- DNS rebinding: Host falso ---
+    def test_foreign_host_is_rejected_on_get_and_post(self):
+        for host in ("evil.example.com", f"evil.example.com:{self.port}", "127.0.0.1", "127.0.0.1:1", ""):
+            self.assertEqual(self.call("GET", "/", host=host or "x")[0], 403, host)
+            self.assertEqual(self.call("GET", "/api/config", host=host or "x")[0], 403, host)
+            self.assertEqual(self.call("POST", "/api/config", host=host or "x", body={"busy_color": "#010101"})[0], 403, host)
+        self.assertNotEqual(self.store.get()["busy_color"], "#010101")
+
+    def test_rebinding_cannot_quit_the_program(self):
+        status, _, _ = self.call("POST", "/api/quit", host="evil.example.com", body={})
+        self.assertEqual(status, 403)
+        self.assertFalse(self.ctrl._stop.is_set())
+
+    def test_localhost_and_loopback_hosts_are_accepted(self):
+        self.assertEqual(self.call("GET", "/api/status", host=f"localhost:{self.port}")[0], 200)
+        self.assertEqual(self.call("GET", "/api/status", host=f"127.0.0.1:{self.port}")[0], 200)
+
+    # --- Origin ---
+    def test_foreign_origin_is_rejected(self):
+        self.assertEqual(self.call("POST", "/api/config", origin="https://evil.example.com", body={})[0], 403)
+        self.assertEqual(self.call("GET", "/api/config", origin="null")[0], 403)
+
+    def test_own_origin_and_missing_origin_are_accepted(self):
+        own = f"http://127.0.0.1:{self.port}"
+        self.assertEqual(self.call("POST", "/api/config", origin=own, body={})[0], 200)
+        self.assertEqual(self.call("POST", "/api/config", body={})[0], 200)
+
+    def test_extension_origin_only_works_on_meet_signal(self):
+        ext = "chrome-extension://abcdefghijklmnopabcdefghijklmnop"
+        self.assertEqual(self.call("POST", "/api/meet-signal", origin=ext, body={"active": True})[0], 200)
+        self.assertEqual(self.call("POST", "/api/config", origin=ext, body={})[0], 403)
+        self.assertEqual(self.call("POST", "/api/quit", origin=ext, body={})[0], 403)
+        self.assertEqual(self.call("GET", "/api/config", origin=ext)[0], 403)
+
+    # --- cabeceras ---
+    def test_security_headers_on_page_and_json(self):
+        for path in ("/", "/api/config", "/api/status", "/nada"):
+            _, _, h = self.call("GET", path)
+            self.assertEqual(h.get("X-Frame-Options"), "DENY", path)
+            self.assertEqual(h.get("X-Content-Type-Options"), "nosniff", path)
+            self.assertEqual(h.get("Referrer-Policy"), "no-referrer", path)
+            self.assertIn("frame-ancestors 'none'", h.get("Content-Security-Policy", ""), path)
+
+    def test_csp_nonce_is_fresh_and_matches_inline_tags(self):
+        nonces = []
+        for _ in range(2):
+            status, body, headers = self.call("GET", "/")
+            html = body.decode()
+            csp = headers["Content-Security-Policy"]
+            nonce = csp.split("script-src 'nonce-")[1].split("'")[0]
+            nonces.append(nonce)
+            self.assertEqual(status, 200)
+            self.assertNotIn("{{NONCE}}", html)
+            self.assertIn(f'<script nonce="{nonce}">', html)
+            self.assertIn(f'<style nonce="{nonce}">', html)
+            self.assertNotIn("unsafe-inline", csp.split("script-src")[1].split(";")[0])
+            self.assertNotIn("unsafe-eval", csp)
+        self.assertNotEqual(nonces[0], nonces[1])
+
+    def test_page_has_no_inline_event_handlers(self):
+        _, body, _ = self.call("GET", "/")
+        import re
+        self.assertEqual(re.findall(r"\son[a-z]+\s*=", body.decode()), [])
+
+    def test_page_csp_helper(self):
+        self.assertIn("'nonce-abc'", page_csp("abc"))
 
 
 class WebQuitTests(unittest.TestCase):

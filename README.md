@@ -8,6 +8,7 @@
   <img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white">
   <img alt="Govee" src="https://img.shields.io/badge/Govee-LAN%20%2B%20Cloud-FF4D4D">
   <img alt="Sin nube obligatoria" src="https://img.shields.io/badge/100%25-local-2dff6e">
+  <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-blue">
 </p>
 
 <h3 align="center">🔴 En reunión &nbsp;→&nbsp; 🟢 Libre</h3>
@@ -165,10 +166,13 @@ La config se guarda en `~/.nomehablesahora/config.json`. Se puede cambiar la rut
 
 ## 🔐 Privacidad y seguridad
 
-- El panel solo escucha en `127.0.0.1`: nadie en tu red puede abrirlo.
-- Los cambios exigen `Content-Type: application/json`, así que otra web abierta en tu navegador no puede cambiar tus ajustes.
-- La API key de Govee se guarda en tu config con permisos privados y el navegador nunca la recibe de vuelta.
+- El panel solo escucha en `127.0.0.1` y rechaza peticiones con un `Host` u `Origin` ajeno, así que otra web abierta en tu navegador no puede cambiar tus ajustes ni cerrar el programa.
+- La API key de Govee se guarda en el **llavero del sistema** (Credential Manager en Windows, Keychain en macOS). Si no está disponible, va en tu config con permisos privados. El navegador nunca la recibe de vuelta.
+- Las tiras por red local solo aceptan IPs privadas.
 - No se envía nada a servidores propios. La única conexión a internet es la API de Govee, y solo si la activas.
+- Cada release trae sumas SHA-256 y una **atestación de procedencia** de GitHub. Detalles y cómo verificarlas en [`SECURITY.md`](SECURITY.md).
+
+Para reportar una vulnerabilidad, usa el [reporte privado](../../security) y no un issue público.
 
 ## ⚠️ Limitaciones conocidas
 
@@ -182,8 +186,10 @@ Si algo no funciona en tu equipo, abre un [issue](../../issues) con tu sistema o
 ## 🛠️ Para desarrolladores
 
 ```bash
-python -m unittest discover -s tests -t . -v     # 47 pruebas
+python -m unittest discover -s tests -t . -v     # 64 pruebas
 ```
+
+Cada pull request ejecuta las pruebas en Windows, macOS y Linux (`ci.yml`), CodeQL, `bandit`, `pip-audit` y la revisión de dependencias. Dependabot propone actualizaciones cada semana.
 
 Los instaladores se construyen con PyInstaller. [`build.yml`](.github/workflows/build.yml) lo hace en GitHub para Windows y macOS:
 
