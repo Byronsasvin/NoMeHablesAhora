@@ -1,3 +1,5 @@
-psutil>=5.9
+psutil>=5.9,<8
+# Llavero del sistema para la API key de Govee (Windows y macOS)
+keyring>=24,<27; sys_platform != "linux"
 # Sólo Windows, para el método experimental "Leer pestañas del navegador"
-uiautomation>=2.0; sys_platform == "win32"
+uiautomation>=2.0,<3; sys_platform == "win32"

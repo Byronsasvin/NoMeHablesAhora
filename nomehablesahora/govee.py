@@ -26,7 +26,7 @@ def discover(timeout: float = 3.0) -> list[dict]:
     sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
     found: dict[str, dict] = {}
     try:
-        sock.bind(("", LISTEN_PORT))
+        sock.bind(("", LISTEN_PORT))  # nosec B104 - hace falta para recibir las respuestas multicast de las tiras
         mreq = struct.pack("4sl", socket.inet_aton(MCAST_GRP), socket.INADDR_ANY)
         sock.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP, mreq)
         sock.settimeout(0.5)
@@ -93,7 +93,7 @@ def _cloud_request(api_key: str, method: str, path: str, body: dict | None = Non
         headers={"Govee-API-Key": api_key, "Content-Type": "application/json"},
     )
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:
+        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - URL fija https://openapi.api.govee.com
             payload = json.loads(response.read())
     except urllib.error.HTTPError as exc:
         reasons = {401: "API key inválida", 429: "Límite de peticiones de Govee alcanzado"}

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>No Me Hables Ahora · Ajustes</title>
-<style>
+<style nonce="{{NONCE}}">
   :root { color-scheme: dark; }
   body { font-family: system-ui, sans-serif; background:#12141a; color:#e8eaf0; max-width:560px; margin:2rem auto; padding:0 1rem; }
   h1 { margin:0 0 .25rem; } .sub { color:#9aa0b0; margin:0 0 1.5rem; }
@@ -95,7 +95,7 @@
 
 <div class="row"><button id="save">Guardar</button><button class="alt" id="quit">Cerrar el programa</button><span id="msg"></span></div>
 
-<script>
+<script nonce="{{NONCE}}">
 const $ = id => document.getElementById(id);
 const post = (url, body) => fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}).then(r => r.json());
 const apps = ['teams','zoom','webex','meet'];

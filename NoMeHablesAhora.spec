@@ -4,7 +4,11 @@
 #   macOS   -> dist/No Me Hables Ahora.app
 import sys
 
+from PyInstaller.utils.hooks import collect_submodules
+
 hidden = ["uiautomation"] if sys.platform == "win32" else []
+# keyring elige su backend (Windows Credential Manager / macOS Keychain) al ejecutarse
+hidden += collect_submodules("keyring.backends") if sys.platform != "linux" else []
 
 a = Analysis(
     ["run_app.py"],
