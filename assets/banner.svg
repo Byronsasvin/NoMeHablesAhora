@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="240" viewBox="0 0 900 240" role="img" aria-label="No Me Hables Ahora: semáforo de reuniones para tiras Govee">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#14161f"/>
+      <stop offset="1" stop-color="#241226"/>
+    </linearGradient>
+    <radialGradient id="glowRed"><stop offset="0" stop-color="#ff3b3b" stop-opacity=".75"/><stop offset="1" stop-color="#ff3b3b" stop-opacity="0"/></radialGradient>
+    <radialGradient id="glowGreen"><stop offset="0" stop-color="#2dff6e" stop-opacity=".55"/><stop offset="1" stop-color="#2dff6e" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="900" height="240" rx="22" fill="url(#bg)"/>
+
+  <!-- semáforo -->
+  <rect x="48" y="30" width="86" height="180" rx="22" fill="#0b0c11" stroke="#2c3040" stroke-width="3"/>
+  <circle cx="91" cy="66" r="62" fill="url(#glowRed)"/>
+  <circle cx="91" cy="66" r="24" fill="#ff3b3b"/>
+  <circle cx="91" cy="120" r="24" fill="#4a4320"/>
+  <circle cx="91" cy="174" r="24" fill="#16402a"/>
+
+  <!-- texto -->
+  <text x="170" y="108" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="54" font-weight="800" fill="#ffffff">No Me Hables Ahora</text>
+  <text x="172" y="150" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="23" fill="#c9cde0">Tu tira Govee avisa cuando estás en una reunión.</text>
+  <text x="172" y="188" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="19" fill="#8b90a8">Teams · Zoom · Webex · Google Meet   |   Windows y macOS</text>
+
+  <!-- tira de luz -->
+  <rect x="172" y="206" width="680" height="8" rx="4" fill="#ff3b3b"/>
+  <rect x="172" y="206" width="680" height="8" rx="4" fill="none" stroke="#ff3b3b" stroke-opacity=".35" stroke-width="6"/>
+</svg>

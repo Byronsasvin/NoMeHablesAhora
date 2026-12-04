@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No Me Hables Ahora · El semáforo de tus reuniones</title>
+<meta name="description" content="Tu tira LED Govee se pone roja cuando estás en una videollamada de Teams, Zoom, Webex o Google Meet, y verde cuando estás libre. Windows y macOS.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%A6%3C/text%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #0e1016; --panel: #161925; --line: #262b3b; --text: #eceef6; --muted: #98a0b8;
+    --red: #ff4545; --green: #34e27a; --amber: #ffc94a; --accent: #7c8cff;
+    --radius: 18px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); line-height: 1.65;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: var(--accent); text-decoration: none; } a:hover { text-decoration: underline; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 0 1.25rem; }
+
+  /* barra */
+  nav { position: sticky; top: 0; z-index: 10; background: #0e1016dd; backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+  nav .wrap { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+  nav b { letter-spacing: .2px; }
+  nav .links { display: flex; gap: 1.1rem; font-size: .92rem; }
+  nav .links a { color: var(--muted); } nav .links a:hover { color: var(--text); text-decoration: none; }
+  @media (max-width: 700px) { nav .links a:not(.cta) { display: none; } }
+
+  /* héroe */
+  .hero { text-align: center; padding: 4.5rem 0 3rem; position: relative; overflow: hidden; }
+  .hero::before { content: ""; position: absolute; inset: -20% 0 auto; height: 520px; z-index: -1; pointer-events: none;
+    background: radial-gradient(closest-side, #ff454522, transparent 70%); animation: tint 8s infinite; }
+  .light { width: 92px; margin: 0 auto 1.5rem; padding: 14px 0; border-radius: 28px; background: #07080c; border: 2px solid var(--line);
+    display: grid; gap: 12px; justify-items: center; }
+  .light i { width: 50px; height: 50px; border-radius: 50%; display: block; opacity: .18; }
+  .light .r { background: var(--red); animation: red 8s infinite; }
+  .light .y { background: var(--amber); opacity: .15; }
+  .light .g { background: var(--green); animation: green 8s infinite; }
+  @keyframes red { 0%, 45% { opacity: 1; box-shadow: 0 0 36px var(--red); } 55%, 100% { opacity: .15; box-shadow: none; } }
+  @keyframes green { 0%, 45% { opacity: .15; box-shadow: none; } 55%, 95% { opacity: 1; box-shadow: 0 0 36px var(--green); } 100% { opacity: .15; } }
+  @keyframes tint { 0%, 45% { opacity: 1; } 55%, 100% { opacity: .0; } }
+  h1 { font-size: clamp(2.2rem, 6vw, 3.8rem); line-height: 1.1; margin: 0 0 1rem; letter-spacing: -1px; }
+  .sub { color: var(--muted); font-size: 1.15rem; max-width: 620px; margin: 0 auto 2rem; }
+  .btns { display: flex; gap: .75rem; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-block; padding: .8rem 1.4rem; border-radius: 12px; font-weight: 600; border: 1px solid var(--line); color: var(--text); }
+  .btn.primary { background: var(--text); color: #0e1016; border-color: var(--text); }
+  .btn:hover { text-decoration: none; filter: brightness(1.12); transform: translateY(-1px); }
+  .state { display: flex; justify-content: center; gap: 1rem; margin-top: 2.5rem; flex-wrap: wrap; }
+  .pill { padding: .45rem .95rem; border-radius: 999px; font-size: .92rem; border: 1px solid var(--line); background: var(--panel); }
+  .pill b { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: .5rem; }
+
+  /* secciones */
+  section { padding: 3.5rem 0; border-top: 1px solid var(--line); }
+  h2 { font-size: 1.9rem; margin: 0 0 .5rem; letter-spacing: -.5px; }
+  .lead { color: var(--muted); max-width: 640px; margin: 0 0 2rem; }
+  .grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 1.3rem 1.4rem; }
+  .card h3 { margin: 0 0 .35rem; font-size: 1.08rem; }
+  .card p { margin: 0; color: var(--muted); font-size: .96rem; }
+  .emoji { font-size: 1.7rem; display: block; margin-bottom: .5rem; }
+
+  /* flujo */
+  .flow { display: grid; gap: .75rem; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); counter-reset: s; }
+  .flow .card { counter-increment: s; position: relative; padding-top: 2.4rem; }
+  .flow .card::before { content: counter(s); position: absolute; top: .9rem; left: 1.4rem; width: 26px; height: 26px; border-radius: 50%;
+    background: var(--accent); color: #0e1016; font-weight: 700; display: grid; place-items: center; font-size: .85rem; }
+
+  /* manual */
+  .manual { counter-reset: m; display: grid; gap: 1rem; }
+  .step { display: grid; grid-template-columns: 44px 1fr; gap: 1rem; background: var(--panel); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 1.2rem 1.4rem; counter-increment: m; }
+  .step::before { content: counter(m); width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-weight: 800;
+    font-size: 1.15rem; background: linear-gradient(135deg, var(--red), var(--amber)); color: #0e1016; }
+  .step h3 { margin: 0 0 .3rem; font-size: 1.08rem; } .step p, .step ul { margin: .25rem 0; color: var(--muted); font-size: .97rem; }
+  .step ul { padding-left: 1.1rem; }
+  code, kbd { background: #0a0c12; border: 1px solid var(--line); border-radius: 6px; padding: .08rem .4rem; font-size: .88em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #cfd4ea; }
+  pre { background: #0a0c12; border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.1rem; overflow-x: auto; margin: .6rem 0 0; }
+  pre code { border: 0; padding: 0; background: none; }
+  .tip { border-left: 3px solid var(--amber); background: #ffc94a14; padding: .7rem 1rem; border-radius: 0 12px 12px 0; color: #e8d9ad; margin: 1rem 0 0; font-size: .95rem; }
+
+  table { width: 100%; border-collapse: collapse; font-size: .95rem; background: var(--panel); border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+  th, td { text-align: left; padding: .7rem 1rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: .85rem; text-transform: uppercase; letter-spacing: .6px; }
+  tr:last-child td { border-bottom: 0; }
+  .scroll { overflow-x: auto; }
+
+  details { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: .9rem 1.2rem; margin-bottom: .6rem; }
+  summary { cursor: pointer; font-weight: 600; } details p { color: var(--muted); margin: .6rem 0 0; }
+
+  footer { border-top: 1px solid var(--line); padding: 2.5rem 0 3rem; text-align: center; color: var(--muted); font-size: .93rem; }
+  @media (prefers-reduced-motion: reduce) { .light i, .hero::before { animation: none; } .light .r { opacity: 1; box-shadow: 0 0 36px var(--red); } }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <b>🚦 No Me Hables Ahora</b>
+    <div class="links">
+      <a href="#casos">Casos de uso</a>
+      <a href="#como">Cómo funciona</a>
+      <a href="#manual">Manual</a>
+      <a href="#ayuda">Ayuda</a>
+      <a class="cta" href="https://github.com/Byronsasvin/NoMeHablesAhora/releases">Descargar</a>
+    </div>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="light" aria-hidden="true"><i class="r"></i><i class="y"></i><i class="g"></i></div>
+    <h1>Que tu luz hable<br>por ti en las reuniones.</h1>
+    <p class="sub">Tu tira LED <b>Govee</b> se pone <b style="color:var(--red)">roja</b> cuando estás en una videollamada y <b style="color:var(--green)">verde</b> cuando estás libre. Sin tocar nada.</p>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/Byronsasvin/NoMeHablesAhora/releases">Descargar para Windows y Mac</a>
+      <a class="btn" href="#manual">Leer el manual</a>
+    </div>
+    <div class="state">
+      <span class="pill"><b style="background:var(--red)"></b>Teams · Zoom · Webex · Meet</span>
+      <span class="pill"><b style="background:var(--green)"></b>Windows y macOS</span>
+      <span class="pill"><b style="background:var(--amber)"></b>Todo en tu computadora</span>
+    </div>
+  </div>
+</header>
+
+<section id="casos">
+  <div class="wrap">
+    <h2>Casos de uso</h2>
+    <p class="lead">Un aviso silencioso para quienes comparten tu espacio. Nadie tiene que preguntar si pueden entrar.</p>
+    <div class="grid">
+      <div class="card"><span class="emoji">🏠</span><h3>Home office con familia</h3><p>Tu pareja, tus hijos o tus compañeros de piso ven la luz roja en la puerta o detrás del monitor y saben que no deben interrumpir.</p></div>
+      <div class="card"><span class="emoji">🏢</span><h3>Oficina abierta</h3><p>Una tira en tu escritorio avisa a los compañeros cercanos que estás en una llamada, sin ponerte unos audífonos gigantes.</p></div>
+      <div class="card"><span class="emoji">🎙️</span><h3>Creadores y streamers</h3><p>Una luz de "en el aire" que se enciende sola cuando abres la llamada o la sesión. Con varias tiras, una por habitación.</p></div>
+      <div class="card"><span class="emoji">🎓</span><h3>Clases en línea</h3><p>Estudiantes y docentes en casa: la luz roja protege el silencio durante la clase y vuelve a verde al terminar.</p></div>
+      <div class="card"><span class="emoji">🩺</span><h3>Consultas y asesorías</h3><p>Terapeutas, abogados o asesores que atienden por video y necesitan que nadie entre mientras dura la sesión.</p></div>
+      <div class="card"><span class="emoji">🧑‍🤝‍🧑</span><h3>Varios espacios</h3><p>Hasta 30 tiras a la vez: escritorio, puerta, pasillo. Todas cambian juntas, por red local o por la API de Govee.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="como">
+  <div class="wrap">
+    <h2>Cómo funciona</h2>
+    <p class="lead">Cuatro pasos que se repiten cada pocos segundos. Todo ocurre en tu computadora.</p>
+    <div class="flow">
+      <div class="card"><h3>Observa</h3><p>Mira si Teams, Zoom, Webex o Meet están usando tu micrófono o tu cámara.</p></div>
+      <div class="card"><h3>Decide</h3><p>Si alguno los usa, estás en reunión. Al salir espera unos segundos para evitar parpadeos.</p></div>
+      <div class="card"><h3>Pinta</h3><p>Envía el color elegido a todas tus tiras, en paralelo.</p></div>
+      <div class="card"><h3>Se adapta</h3><p>Si una tira falla, las demás siguen y el panel te dice cuál.</p></div>
+    </div>
+
+    <h3 style="margin:2.2rem 0 .8rem">Cómo detecta la reunión</h3>
+    <div class="scroll"><table>
+      <tr><th>Método</th><th>Windows</th><th>macOS</th></tr>
+      <tr><td>🎤 Micrófono en uso</td><td>Registro de privacidad de Windows</td><td>CoreAudio, con Teams, Zoom o Webex abiertos</td></tr>
+      <tr><td>📷 Cámara en uso</td><td>Registro de privacidad de Windows</td><td>CoreMediaIO, con Teams, Zoom o Webex abiertos</td></tr>
+      <tr><td>🧩 Extensión para Meet</td><td>Chrome y Edge</td><td>Chrome y Edge</td></tr>
+      <tr><td>🗂️ Leer pestañas <small>(experimental)</small></td><td>UI Automation</td><td>AppleScript</td></tr>
+      <tr><td>🔵 Zoom</td><td colspan="2">Proceso <code>CptHost</code>, que solo existe durante una reunión</td></tr>
+    </table></div>
+    <p class="tip">Puedes combinar los métodos en <b>Ajustes</b>. Si cualquiera detecta una reunión, la luz se pone roja.</p>
+  </div>
+</section>
+
+<section id="manual">
+  <div class="wrap">
+    <h2>Manual de usuario</h2>
+    <p class="lead">De cero a luz roja en cinco minutos.</p>
+    <div class="manual">
+
+      <div class="step"><div>
+        <h3>Descarga la app</h3>
+        <p>Entra a <a href="https://github.com/Byronsasvin/NoMeHablesAhora/releases">Releases</a> y baja el archivo de tu sistema:</p>
+        <ul>
+          <li><b>Windows:</b> <code>NoMeHablesAhora-Windows.zip</code>. Descomprime y abre <code>NoMeHablesAhora.exe</code>. Si SmartScreen avisa: <i>Más información > Ejecutar de todas formas</i>.</li>
+          <li><b>macOS:</b> <code>NoMeHablesAhora-Mac.zip</code>. Arrastra la app a <i>Aplicaciones</i> y ábrela con clic derecho > <i>Abrir</i> la primera vez.</li>
+        </ul>
+        <p class="tip">Los avisos aparecen porque la app aún no está firmada con un certificado de pago. ¿Prefieres usar Python? Abre <code>Iniciar.bat</code> (Windows) o <code>Iniciar.command</code> (Mac).</p>
+      </div></div>
+
+      <div class="step"><div>
+        <h3>Activa el Control LAN en tu tira</h3>
+        <p>En la app <b>Govee Home</b>: tu tira > engranaje de ajustes > <b>Control LAN</b>. Tu computadora y la tira deben estar en la misma red Wi-Fi.</p>
+      </div></div>
+
+      <div class="step"><div>
+        <h3>Abre el panel y agrega tus tiras</h3>
+        <p>Al abrir la app se muestra el panel en tu navegador (<code>http://127.0.0.1:8765</code>). Pulsa <b>Buscar en la red local</b>, elige tus tiras y pulsa <b>Guardar</b>.</p>
+        <ul>
+          <li><b>Agregar por IP:</b> si la búsqueda no las encuentra.</li>
+          <li><b>API de Govee:</b> para tiras sin Control LAN. Pega tu API key y pulsa <b>Importar tiras desde la nube</b>.</li>
+        </ul>
+      </div></div>
+
+      <div class="step"><div>
+        <h3>Prueba que responde</h3>
+        <p>En <b>Probar</b> pulsa <b>Forzar rojo</b> y <b>Forzar verde</b>. Cuando todo cambie como esperas, vuelve a <b>Automático</b>.</p>
+      </div></div>
+
+      <div class="step"><div>
+        <h3>Elige tus colores</h3>
+        <p>En <b>Colores</b> escoge el color y el brillo de "En reunión" y de "Libre". No tienen que ser rojo y verde: puedes usar el que quieras.</p>
+      </div></div>
+
+      <div class="step"><div>
+        <h3>Activa la extensión para Google Meet <small style="color:var(--muted)">(recomendado)</small></h3>
+        <p>Detecta Meet aunque entres con micrófono y cámara apagados.</p>
+        <ul>
+          <li>Abre <code>chrome://extensions</code> (o <code>edge://extensions</code>) y activa <b>Modo de desarrollador</b>.</li>
+          <li>Pulsa <b>Cargar descomprimida</b> y elige la carpeta <code>extension</code> del proyecto.</li>
+          <li>En Ajustes debe aparecer <b>Extensión conectada ✓</b>.</li>
+        </ul>
+      </div></div>
+
+      <div class="step"><div>
+        <h3>Listo: úsala como siempre</h3>
+        <p>Deja la app abierta. Cuando entres a una reunión la luz se pone roja y al salir vuelve a verde. Para detenerla, pulsa <b>Cerrar el programa</b> en el panel.</p>
+      </div></div>
+    </div>
+
+    <h3 style="margin:2.2rem 0 .8rem">Ajustes de un vistazo</h3>
+    <div class="scroll"><table>
+      <tr><th>Ajuste</th><th>Para qué sirve</th></tr>
+      <tr><td>🎨 Colores y brillo</td><td>Cómo se ve cada estado</td></tr>
+      <tr><td>📱 Apps a vigilar</td><td>Activa o desactiva Teams, Zoom, Webex y Meet</td></tr>
+      <tr><td>🔎 Cómo detectar reuniones</td><td>Micrófono, cámara, extensión, pestañas</td></tr>
+      <tr><td>💡 Tus tiras</td><td>Agregar, renombrar y quitar</td></tr>
+      <tr><td>⏱️ Espera antes de volver a verde</td><td>Evita parpadeos si el micrófono se corta unos segundos</td></tr>
+    </table></div>
+  </div>
+</section>
+
+<section id="ayuda">
+  <div class="wrap">
+    <h2>Ayuda rápida</h2>
+    <p class="lead">Lo que más se pregunta.</p>
+    <details><summary>La búsqueda no encuentra mi tira</summary><p>Revisa que el <b>Control LAN</b> esté activado en Govee Home y que la computadora esté en la misma red Wi-Fi. Si sigue sin aparecer, usa <b>Agregar por IP</b> o importa la tira desde la nube con tu API key.</p></details>
+    <details><summary>No detecta mi reunión de Google Meet</summary><p>Si entras sin micrófono ni cámara, instala la extensión de Chrome o Edge. Es el único método que no depende de esos dispositivos.</p></details>
+    <details><summary>Detecta Teams, Zoom o Webex tarde o no los detecta</summary><p>Verifica en <b>Ajustes</b> que la app esté activada y que los métodos de micrófono y cámara estén encendidos. Estas apps se detectan cuando usan alguno de los dos.</p></details>
+    <details><summary>¿Se envía algo a internet?</summary><p>No. El panel solo escucha en tu computadora y las tiras se controlan por tu red local. La única conexión es la API de Govee, y solo si tú la activas.</p></details>
+    <details><summary>¿Cuántas tiras puedo usar?</summary><p>Hasta 30, mezclando red local y nube. Si una falla, las demás siguen funcionando.</p></details>
+    <details><summary>Windows o macOS muestran un aviso de seguridad</summary><p>Es normal: la app aún no está firmada con un certificado de pago. En Windows pulsa <i>Más información > Ejecutar de todas formas</i>. En macOS ábrela con clic derecho > <i>Abrir</i>.</p></details>
+    <details><summary>El micrófono cuenta como "en uso" en macOS con AirPods</summary><p>Sí, puede pasar con dispositivos que son micrófono y altavoz a la vez. Por eso en Mac solo se marca reunión si además hay Teams, Zoom o Webex abiertos.</p></details>
+    <p class="tip">Esta es una versión inicial y aún no se ha probado en todos los equipos. Si algo falla, abre un <a href="https://github.com/Byronsasvin/NoMeHablesAhora/issues">issue</a> con tu sistema y la app de videollamadas que usas.</p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <p>🔴 Reunión en curso. Vuelvo en un rato. 🟢</p>
+    <p><a href="https://github.com/Byronsasvin/NoMeHablesAhora">Código en GitHub</a> · <a href="https://github.com/Byronsasvin/NoMeHablesAhora/releases">Descargas</a> · <a href="https://github.com/Byronsasvin/NoMeHablesAhora/issues">Reportar un problema</a></p>
+  </div>
+</footer>
+
+</body>
+</html>

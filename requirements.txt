@@ -1,0 +1,3 @@
+psutil>=5.9
+# Sólo Windows, para el método experimental "Leer pestañas del navegador"
+uiautomation>=2.0; sys_platform == "win32"

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No Me Hables Ahora · Ajustes</title>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, sans-serif; background:#12141a; color:#e8eaf0; max-width:560px; margin:2rem auto; padding:0 1rem; }
+  h1 { margin:0 0 .25rem; } .sub { color:#9aa0b0; margin:0 0 1.5rem; }
+  .card { background:#1c1f28; border-radius:12px; padding:1rem 1.25rem; margin-bottom:1rem; }
+  .card h2 { font-size:1rem; margin:0 0 .75rem; color:#b8bfd0; }
+  label { display:flex; align-items:center; justify-content:space-between; gap:1rem; margin:.5rem 0; }
+  input[type=color] { width:56px; height:34px; border:none; background:none; padding:0; }
+  input[type=text], input[type=number] { background:#12141a; color:inherit; border:1px solid #333847; border-radius:6px; padding:.4rem .6rem; width:11rem; }
+  input[type=range] { width:11rem; }
+  button { background:#3b6cff; color:white; border:0; border-radius:8px; padding:.5rem .9rem; cursor:pointer; font-size:.9rem; }
+  button.alt { background:#2b3040; } button:hover { filter:brightness(1.15); }
+  .row { display:flex; gap:.5rem; flex-wrap:wrap; }
+  .light { width:56px; height:56px; border-radius:50%; background:#444; box-shadow:0 0 24px #0008 inset; flex:none; }
+  .status { display:flex; align-items:center; gap:1rem; }
+  #err { color:#ff8a8a; min-height:1.2em; font-size:.9rem; } #msg { color:#8affb0; font-size:.9rem; }
+</style>
+</head>
+<body>
+<h1>🚦 No Me Hables Ahora</h1>
+<p class="sub">Tu tira Govee avisa cuando estás en una reunión.</p>
+
+<div class="card status">
+  <div class="light" id="light"></div>
+  <div><strong id="state">…</strong><div id="reason" class="sub" style="margin:0"></div></div>
+</div>
+<div id="err"></div>
+
+<div class="card">
+  <h2>Colores</h2>
+  <label>En reunión <input type="color" id="busy_color"></label>
+  <label>Libre <input type="color" id="free_color"></label>
+  <label>Brillo en reunión <input type="range" id="busy_brightness" min="1" max="100"></label>
+  <label>Brillo libre <input type="range" id="free_brightness" min="1" max="100"></label>
+</div>
+
+<div class="card">
+  <h2>Apps a vigilar</h2>
+  <label>Microsoft Teams <input type="checkbox" id="app_teams"></label>
+  <label>Zoom <input type="checkbox" id="app_zoom"></label>
+  <label>Webex <input type="checkbox" id="app_webex"></label>
+  <label>Google Meet <input type="checkbox" id="app_meet"></label>
+</div>
+
+<div class="card">
+  <h2>Cómo detectar reuniones</h2>
+  <label>Micrófono en uso <input type="checkbox" id="m_mic"></label>
+  <label>Cámara en uso (Windows) <input type="checkbox" id="m_camera"></label>
+  <label>Extensión de Chrome/Edge para Meet <input type="checkbox" id="m_extension"></label>
+  <div class="sub" id="ext" style="margin:0 0 .5rem"></div>
+  <label>Leer pestañas del navegador (Windows, experimental) <input type="checkbox" id="m_tabs"></label>
+</div>
+
+<div class="card">
+  <h2>Tus tiras Govee</h2>
+  <div id="devices"></div>
+  <div class="row">
+    <button class="alt" id="discover">Buscar en la red local</button>
+    <button class="alt" id="addip">Agregar por IP</button>
+  </div>
+  <div id="found" class="sub" style="margin:.5rem 0 0"></div>
+  <div id="candidates" class="row" style="margin-top:.5rem"></div>
+</div>
+
+<div class="card">
+  <h2>API de Govee (nube, opcional)</h2>
+  <p class="sub" style="margin:0 0 .5rem">Sirve para tiras que no tienen Control LAN o están en otra red. Pide la clave en Govee Home > Perfil > Ajustes > Solicitar API Key.</p>
+  <label>API key <input type="password" id="api_key" autocomplete="off" placeholder="(guardada)"></label>
+  <div class="row"><button class="alt" id="cloud">Importar tiras desde la nube</button><button class="alt" id="clearkey">Borrar API key</button></div>
+  <div id="cloudmsg" class="sub" style="margin:.5rem 0 0"></div>
+  <div id="cloudcands" class="row" style="margin-top:.5rem"></div>
+</div>
+
+<div class="card">
+  <h2>Tiempos</h2>
+  <label>Segundos entre revisiones <input type="number" id="poll_seconds" min="1" max="60"></label>
+  <label>Espera antes de volver a verde (s) <input type="number" id="release_delay_seconds" min="0" max="300"></label>
+</div>
+
+<div class="card">
+  <h2>Probar</h2>
+  <div class="row">
+    <button class="alt" data-mode="auto">Automático</button>
+    <button class="alt" data-mode="busy">Forzar rojo</button>
+    <button class="alt" data-mode="free">Forzar verde</button>
+    <button class="alt" data-mode="off">Apagar</button>
+  </div>
+</div>
+
+<div class="row"><button id="save">Guardar</button><button class="alt" id="quit">Cerrar el programa</button><span id="msg"></span></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const post = (url, body) => fetch(url, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}).then(r => r.json());
+const apps = ['teams','zoom','webex','meet'];
+const methods = ['mic','camera','extension','tabs'];
+const fields = ['busy_color','free_color','busy_brightness','free_brightness','poll_seconds','release_delay_seconds'];
+let cfg = {};
+
+function fill(c) {
+  cfg = c; devices = c.devices; renderDevices();
+  $('api_key').value = ''; $('api_key').placeholder = c.has_api_key ? '(guardada)' : '';
+  fields.forEach(f => $(f).value = c[f]);
+  apps.forEach(a => $('app_' + a).checked = c.apps[a]);
+  methods.forEach(m => $('m_' + m).checked = c.methods[m]);
+}
+function collect() {
+  const out = {apps:{}, methods:{}, devices};
+  if ($('api_key').value.trim()) out.govee_api_key = $('api_key').value.trim();
+  fields.forEach(f => out[f] = $(f).type === 'range' || $(f).type === 'number' ? Number($(f).value) : $(f).value);
+  apps.forEach(a => out.apps[a] = $('app_' + a).checked);
+  methods.forEach(m => out.methods[m] = $('m_' + m).checked);
+  return out;
+}
+async function refresh() {
+  try {
+    const s = await (await fetch('/api/status')).json();
+    const changed = JSON.stringify((s.devices||[]).map(d => d.ok + d.error)) !== JSON.stringify((lastStatus.devices||[]).map(d => d.ok + d.error));
+    lastStatus = s; if (changed) renderDevices();
+    const busy = s.mode === 'auto' ? s.in_meeting : s.mode === 'busy';
+    $('light').style.background = s.mode === 'off' ? '#444' : (busy ? cfg.busy_color : cfg.free_color) || '#444';
+    $('state').textContent = s.mode === 'off' ? 'Tira apagada' : busy ? 'En reunión' : 'Libre';
+    $('reason').textContent = (s.mode !== 'auto' ? 'Modo manual: ' + s.mode : s.reason ? 'Detectado: ' + s.reason : '');
+    $('err').textContent = s.error || '';
+    $('ext').textContent = s.extension_connected ? 'Extensión conectada ✓' : 'Extensión sin conexión (instálala desde la carpeta extension/)';
+  } catch (e) { $('err').textContent = 'Sin conexión con No Me Hables Ahora'; }
+}
+$('save').onclick = async () => {
+  const c = await post('/api/config', collect());
+  fill(c); $('msg').textContent = 'Guardado ✓'; setTimeout(() => $('msg').textContent = '', 2000); refresh();
+};
+let devices = [];
+let lastStatus = {devices: []};
+const el = (tag, text, cls) => { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; };
+function renderDevices() {
+  const box = $('devices'); box.replaceChildren();
+  if (!devices.length) box.append(el('div', 'Aún no hay tiras. Busca en la red local, agrega una IP o importa desde la nube.', 'sub'));
+  devices.forEach((d, i) => {
+    const st = (lastStatus.devices || [])[i];
+    const row = el('label');
+    const name = el('input'); name.type = 'text'; name.value = d.name; name.style.width = '9rem';
+    name.oninput = () => d.name = name.value;
+    const info = el('span', (d.type === 'lan' ? 'Red local ' + d.ip : 'Nube ' + d.sku) + (st && !st.ok ? ' ⚠ ' + st.error : st ? ' ✓' : ''), 'sub');
+    info.style.margin = '0'; info.style.flex = '1';
+    const rm = el('button', '✕', 'alt'); rm.onclick = () => { devices.splice(i, 1); renderDevices(); };
+    row.append(name, info, rm); box.append(row);
+  });
+}
+function addDevice(d) {
+  const same = x => x.type === d.type && (d.type === 'lan' ? x.ip === d.ip : x.device === d.device);
+  if (!devices.some(same)) devices.push(d);
+  renderDevices();
+}
+function candidate(box, text, d) {
+  const b = el('button', '+ ' + text, 'alt'); b.onclick = () => { addDevice(d); b.remove(); }; box.append(b);
+}
+$('discover').onclick = async () => {
+  $('found').textContent = 'Buscando…'; $('candidates').replaceChildren();
+  const r = await post('/api/discover', {});
+  if (!r.devices.length) { $('found').textContent = 'No encontré nada. ¿Activaste "Control LAN" en la app Govee Home?'; return; }
+  $('found').textContent = 'Encontradas (pulsa para agregar, luego Guardar):';
+  r.devices.forEach((d, i) => candidate($('candidates'), `${d.sku || 'Govee'} ${d.ip}`, {name: `${d.sku || 'Tira'} ${devices.length + i + 1}`, type: 'lan', ip: d.ip}));
+};
+$('addip').onclick = () => {
+  const ip = prompt('IP de la tira (por ejemplo 192.168.1.50):');
+  if (ip) addDevice({name: 'Tira ' + (devices.length + 1), type: 'lan', ip: ip.trim()});
+};
+$('cloud').onclick = async () => {
+  $('cloudmsg').textContent = 'Consultando…'; $('cloudcands').replaceChildren();
+  const r = await post('/api/cloud-devices', {api_key: $('api_key').value});
+  if (r.error) { $('cloudmsg').textContent = r.error; return; }
+  $('cloudmsg').textContent = r.devices.length ? 'Encontradas (pulsa para agregar, luego Guardar):' : 'Tu cuenta no tiene dispositivos.';
+  r.devices.forEach(d => candidate($('cloudcands'), `${d.name} (${d.sku})`, {name: d.name, type: 'cloud', sku: d.sku, device: d.device}));
+};
+$('clearkey').onclick = async () => { await post('/api/config', {clear_api_key: true}); $('api_key').value = ''; $('api_key').placeholder = ''; $('cloudmsg').textContent = 'API key borrada.'; };
+$('quit').onclick = async () => { if (confirm('¿Cerrar No Me Hables Ahora? La tira dejará de cambiar de color.')) { await post('/api/quit', {}); document.body.textContent = 'Programa cerrado. Puedes cerrar esta pestaña.'; } };
+document.querySelectorAll('[data-mode]').forEach(b => b.onclick = async () => { await post('/api/mode', {mode:b.dataset.mode}); refresh(); });
+fetch('/api/config').then(r => r.json()).then(c => { fill(c); refresh(); setInterval(refresh, 2000); });
+</script>
+</body>
+</html>
