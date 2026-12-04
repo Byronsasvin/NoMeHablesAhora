@@ -5,7 +5,7 @@
 <p align="center">
   <img alt="Windows" src="https://img.shields.io/badge/Windows-0078D6?logo=windows&logoColor=white">
   <img alt="macOS" src="https://img.shields.io/badge/macOS-000000?logo=apple&logoColor=white">
-  <img alt="Python 3.9+" src="https://img.shields.io/badge/Python-3.9%2B-3776AB?logo=python&logoColor=white">
+  <img alt="Python 3.10+" src="https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white">
   <img alt="Govee" src="https://img.shields.io/badge/Govee-LAN%20%2B%20Cloud-FF4D4D">
   <img alt="Sin nube obligatoria" src="https://img.shields.io/badge/100%25-local-2dff6e">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-blue">
@@ -95,7 +95,7 @@ No necesitas instalar Python. Los avisos de seguridad aparecen porque las apps t
 
 ### Opción 2: doble clic con Python
 
-Instala [Python 3.9+](https://www.python.org/downloads/) (en Windows marca *Add python.exe to PATH*) y abre:
+Instala [Python 3.10+](https://www.python.org/downloads/) (en Windows marca *Add python.exe to PATH*) y abre:
 
 - 🪟 `Iniciar.bat`
 - 🍎 `Iniciar.command` (la primera vez, clic derecho > Abrir)
